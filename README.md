@@ -2,7 +2,7 @@
 
 Newsletters for people who asked for them: lists, confirmed sign-up, sending and unsubscribe. One small Rust program with a web dashboard and sign-in.
 
-![A newsletter with its preview](docs/news.jpg)
+![A newsletter with its preview](/docs/news.jpg)
 
 ## What it does
 

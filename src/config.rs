@@ -89,6 +89,7 @@ impl Server {
         if self.site.is_empty() || is_site(&self.site) { return Ok(()) }
         Err("server.site must look like https://example.com, with nothing after the name".into())
     }
+
 }
 
 impl Default for Server {
