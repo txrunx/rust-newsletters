@@ -78,10 +78,15 @@ pub struct Server {
     pub site: String,
 }
 
+/// "https://example.com", without anything after the name.
+fn is_site(address: &str) -> bool {
+    let host = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://")).unwrap_or("");
+    !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c))
+}
+
 impl Server {
     fn check(&self) -> Result<(), String> {
-        let host = self.site.strip_prefix("https://").or_else(|| self.site.strip_prefix("http://")).unwrap_or("");
-        if self.site.is_empty() || (!host.is_empty() && !host.contains(['/', '?', '#', ' ', '@'])) { return Ok(()) }
+        if self.site.is_empty() || is_site(&self.site) { return Ok(()) }
         Err("server.site must look like https://example.com, with nothing after the name".into())
     }
 }
