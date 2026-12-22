@@ -15,8 +15,8 @@ use crate::config::Config;
 use crate::date::Date;
 use crate::db::{require, Reader, Writer};
 use crate::error::{AppError, Result};
-use crate::input::{email, required, text};
-use crate::mail::Mailer;
+use crate::input::{required, text};
+use crate::mail::{clean_email, Mailer};
 use crate::{now_ms, App};
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
@@ -119,12 +119,6 @@ fn erase(w: &Writer, person: &Person) -> Result<()> {
     send::forget_person(w, person.id)?;
     w.delete(PEOPLE, person.id)?;
     Ok(())
-}
-
-/// Emails are compared without upper case, and need a name on both sides of the @.
-fn clean_email(value: &str) -> Result<String> {
-    let address = email(value)?.to_lowercase();
-    if address.parse::<lettre::Address>().is_ok() { Ok(address) } else { Err(AppError::invalid("Enter a valid email address")) }
 }
 
 /// Keeps the ids that exist, once each.

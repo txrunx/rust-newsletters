@@ -1,54 +1,8 @@
 use super::send::send_next;
+use crate::mail::fake::{mail_server, Inbox};
 use crate::tests::{server_with, Server};
 use reqwest::Method;
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
-
-type Inbox = Arc<Mutex<Vec<(String, String)>>>;
-
-/// A mail server that keeps what it gets. It refuses "refused…" and is out of order for "broken…".
-async fn mail_server() -> (u16, Inbox) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let inbox = Inbox::default();
-    let kept = inbox.clone();
-    tokio::spawn(async move {
-        while let Ok((stream, _)) = listener.accept().await {
-            tokio::spawn(talk(stream, kept.clone()));
-        }
-    });
-    (port, inbox)
-}
-
-async fn talk(stream: TcpStream, inbox: Inbox) -> Option<()> {
-    let (read, mut write) = stream.into_split();
-    let mut lines = BufReader::new(read).lines();
-    write.write_all(b"220 test\r\n").await.ok()?;
-    let mut to = String::new();
-    while let Some(line) = lines.next_line().await.ok()? {
-        let answer = match line.split([' ', ':']).next().unwrap_or("") {
-            "RCPT" => {
-                to = line.split(['<', '>']).nth(1)?.to_owned();
-                if to.starts_with("refused") { "550 no such person" } else if to.starts_with("broken") { "451 try later" } else { "250 ok" }
-            }
-            "DATA" => {
-                write.write_all(b"354 go on\r\n").await.ok()?;
-                let mut mail = String::new();
-                while let Some(line) = lines.next_line().await.ok()?.filter(|l| l != ".") {
-                    // Undo the encoding that keeps lines short.
-                    match line.strip_suffix('=') { Some(part) => mail += part, None => { mail += &line; mail.push('\n') } }
-                }
-                inbox.lock().unwrap().push((to.clone(), mail.replace("=3D", "=")));
-                "250 kept"
-            }
-            _ => "250 ok",
-        };
-        write.write_all(format!("{answer}\r\n").as_bytes()).await.ok()?;
-    }
-    Some(())
-}
 
 struct Setup { s: Server, admin: String, inbox: Inbox }
 
